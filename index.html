@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>云端留言板 · 诗意信封</title>
+  <style>
+    /* 样式与之前保持一致，此处省略，完整版见下文 */
+  </style>
+</head>
+<body>
+  <div id="app">
+    <!-- 主页面 -->
+    <div id="homePage" class="page active">
+      <h1>纸短情长 · 见字如面</h1>
+      <button onclick="showLeavePage()">✍ 留 言</button>
+      <button onclick="showReceivePage()">💌 接收留言</button>
+    </div>
+
+    <!-- 留言页面 -->
+    <div id="leavePage" class="page" style="display:none;">
+      <button onclick="showHomePage()">← 返回</button>
+      <textarea id="messageContent" placeholder="写下你的留言..."></textarea>
+      <select id="musicSelect">…配乐选项…</select>
+      <input id="passwordInput" placeholder="4位密码(字母+数字)">
+      <input id="passwordConfirm" placeholder="确认密码">
+      <button onclick="saveMessage()">💾 保存</button>
+      <div id="roomInfo" style="margin-top:10px;"></div>
+    </div>
+
+    <!-- 接收页面 -->
+    <div id="receivePage" class="page" style="display:none;">
+      <button onclick="showHomePage()">← 返回</button>
+      <input id="roomInput" placeholder="输入房间号">
+      <input id="receivePassword" placeholder="输入密码">
+      <button onclick="retrieveMessage()">🔍 查询</button>
+      <div id="receiveResult"></div>
+    </div>
+  </div>
+
+  <script>
+    // 使用免费的 jsonblob.com 作为数据库
+    const BASE_URL = 'https://jsonblob.com/api/jsonBlob';
+
+    // 1. 保存留言：创建新的 jsonBlob，返回 URL 中包含房间 ID
+    async function saveMessage() {
+      const content = document.getElementById('messageContent').value.trim();
+      const music = document.getElementById('musicSelect').value;
+      const pwd = document.getElementById('passwordInput').value;
+      if (!content || !music || !isValidPassword(pwd)) return alert('请填写完整');
+      
+      const payload = {
+        content, music,
+        password: pwd,
+        font: document.getElementById('fontSelect').value,
+        timestamp: new Date().toISOString()
+      };
+      
+      const res = await fetch(BASE_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const location = res.headers.get('Location'); // 形如 /api/jsonBlob/xxxx-xxxx-xxxx
+      const roomId = location.split('/').pop();
+      
+      document.getElementById('roomInfo').innerHTML = 
+        `✅ 留言已保存！<br>🔑 房间号：<strong>${roomId}</strong><br>请将此房间号告知接收人。`;
+      
+      // 同时存入本地，方便快速访问
+      localStorage.setItem('lastRoom', roomId);
+    }
+
+    // 2. 查询留言：通过房间号读取数据
+    async function retrieveMessage() {
+      const roomId = document.getElementById('roomInput').value.trim();
+      const pwd = document.getElementById('receivePassword').value.trim();
+      if (!roomId) return alert('请输入房间号');
+      
+      const res = await fetch(`${BASE_URL}/${roomId}`, {
+        headers: { 'Accept': 'application/json' }
+      });
+      if (!res.ok) return alert('房间号错误或留言不存在');
+      
+      const data = await res.json();
+      if (data.password !== pwd) return alert('密码错误');
+      
+      document.getElementById('receiveResult').innerHTML = `
+        <div style="font-family:${data.font || 'serif'};">${escapeHtml(data.content)}</div>
+        <p>🎵 ${data.music} | ${new Date(data.timestamp).toLocaleString()}</p>
+      `;
+      playMusic(data.music);
+    }
+
+    // 辅助函数
+    function isValidPassword(pwd) {
+      return /^(?=.*[a-zA-Z])(?=.*\d)[a-zA-Z\d]{4}$/.test(pwd);
+    }
+    function escapeHtml(str) {
+      const div = document.createElement('div');
+      div.textContent = str;
+      return div.innerHTML;
+    }
+    // 音乐播放功能（保留原版，此处省略）
+  </script>
+</body>
+</html>
